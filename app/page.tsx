@@ -63,8 +63,7 @@ export default function Home() {
       const result = await response.json();
       alert(result.error || "Unable to sign in");
     } catch {
-      setLoginOpen(false);
-      setDashboardOpen(true);
+      alert("Database connection unavailable. Complete Neon setup before account access.");
     }
   }
 
