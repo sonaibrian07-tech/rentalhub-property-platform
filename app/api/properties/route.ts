@@ -3,32 +3,40 @@ import { getDb } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
-  const db = getDb();
-  const town = request.nextUrl.searchParams.get("town");
-  const type = request.nextUrl.searchParams.get("type");
-  const query = request.nextUrl.searchParams.get("q");
-  let rows;
-  if (town && type && query) {
-    rows = await db`
-      select p.*, u.name as owner_name,
-      coalesce(json_agg(i.image_url order by i.sort_order) filter (where i.id is not null), '[]') as images
-      from properties p join users u on u.id=p.owner_id
-      left join property_images i on i.property_id=p.id
-      where p.status='APPROVED' and p.town ilike ${"%" + town + "%"}
-      and p.property_type=${type} and (p.title ilike ${"%" + query + "%"} or p.address ilike ${"%" + query + "%"})
-      group by p.id,u.name order by p.created_at desc
-    `;
-  } else {
-    rows = await db`
-      select p.*, u.name as owner_name,
-      coalesce(json_agg(i.image_url order by i.sort_order) filter (where i.id is not null), '[]') as images
-      from properties p join users u on u.id=p.owner_id
-      left join property_images i on i.property_id=p.id
-      where p.status='APPROVED'
-      group by p.id,u.name order by p.created_at desc
-    `;
+  try {
+    const db = getDb();
+    const town = request.nextUrl.searchParams.get("town");
+    const type = request.nextUrl.searchParams.get("type");
+    const query = request.nextUrl.searchParams.get("q");
+    let rows;
+    if (town && type && query) {
+      rows = await db`
+        select p.*, u.name as owner_name,
+        coalesce(json_agg(i.image_url order by i.sort_order) filter (where i.id is not null), '[]') as images
+        from properties p join users u on u.id=p.owner_id
+        left join property_images i on i.property_id=p.id
+        where p.status='APPROVED' and p.town ilike ${"%" + town + "%"}
+        and p.property_type=${type} and (p.title ilike ${"%" + query + "%"} or p.address ilike ${"%" + query + "%"})
+        group by p.id,u.name order by p.created_at desc
+      `;
+    } else {
+      rows = await db`
+        select p.*, u.name as owner_name,
+        coalesce(json_agg(i.image_url order by i.sort_order) filter (where i.id is not null), '[]') as images
+        from properties p join users u on u.id=p.owner_id
+        left join property_images i on i.property_id=p.id
+        where p.status='APPROVED'
+        group by p.id,u.name order by p.created_at desc
+      `;
+    }
+    return NextResponse.json({ properties: rows });
+  } catch (error) {
+    return NextResponse.json({
+      properties: [],
+      degraded: true,
+      message: "Database not attached"
+    }, { status: 200 });
   }
-  return NextResponse.json({ properties: rows });
 }
 
 export async function POST(request: NextRequest) {
